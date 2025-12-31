@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Geoportal Loja | Sistema de Reportes Ciudadanos</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="header-content">
+            <div class="logo">
+                <i class="fas fa-map-marked-alt"></i>
+                <span>Geoportal Loja</span>
+            </div>
+            <div class="header-actions">
+                <button class="btn-icon" id="btnStats" title="Estadísticas">
+                    <i class="fas fa-chart-bar"></i>
+                </button>
+                <button class="btn-icon" id="btnHelp" title="Ayuda">
+                    <i class="fas fa-question-circle"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Map Container -->
+    <div id="map"></div>
+
+    <!-- Search Panel -->
+    <div class="panel panel-left collapsed" id="searchPanel">
+        <div class="panel-header" onclick="togglePanel('searchPanel')">
+            <div class="panel-title">
+                <i class="fas fa-search"></i>
+                <span>Buscar Barrio</span>
+            </div>
+            <button class="btn-collapse">
+                <i class="fas fa-chevron-right" id="searchPanelIcon"></i>
+            </button>
+        </div>
+        
+        <div class="panel-body">
+            <div class="search-box">
+                <i class="fas fa-search"></i>
+                <input type="text" id="searchInput" placeholder="Escribe el nombre del barrio...">
+                <div id="searchLoader" class="search-loader" style="display: none;">
+                    <i class="fas fa-spinner fa-spin"></i>
+                </div>
+            </div>
+            
+            <div id="searchResults" class="search-results"></div>
+            
+            <div id="infrastructureInfo" class="infrastructure-info" style="display: none;">
+                <div class="info-header">
+                    <h4 id="barrioName">Información del Barrio</h4>
+                </div>
+                
+                <div class="info-grid">
+                    <div class="info-card">
+                        <div class="info-icon alcantarillado">
+                            <i class="fas fa-water"></i>
+                        </div>
+                        <div class="info-content">
+                            <span class="info-label">Alcantarillado</span>
+                            <span class="info-value" id="alcValue">0 m</span>
+                        </div>
+                    </div>
+                    
+                    <div class="info-card">
+                        <div class="info-icon bomberos">
+                            <i class="fas fa-fire-extinguisher"></i>
+                        </div>
+                        <div class="info-content">
+                            <span class="info-label">Bomberos</span>
+                            <span id="bombStatus">-</span>
+                        </div>
+                    </div>
+                    
+                    <div class="info-card">
+                        <div class="info-icon policia">
+                            <i class="fas fa-shield-alt"></i>
+                        </div>
+                        <div class="info-content">
+                            <span class="info-label">Policía</span>
+                            <span id="polStatus">-</span>
+                        </div>
+                    </div>
+                    
+                    <div class="info-card">
+                        <div class="info-icon salud">
+                            <i class="fas fa-hospital"></i>
+                        </div>
+                        <div class="info-content">
+                            <span class="info-label">Salud</span>
+                            <span id="saludStatus">-</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Layers Panel -->
+    <div class="panel panel-right collapsed" id="layersPanel">
+        <div class="panel-header" onclick="togglePanel('layersPanel')">
+            <div class="panel-title">
+                <i class="fas fa-layer-group"></i>
+                <span>Capas del Mapa</span>
+            </div>
+            <button class="btn-collapse">
+                <i class="fas fa-chevron-left" id="layersPanelIcon"></i>
+            </button>
+        </div>
+        
+        <div class="panel-body">
+            <div id="layersContainer" class="layers-container"></div>
+        </div>
+    </div>
+
+    <!-- Distance Panel -->
+    <div class="panel panel-floating" id="distancePanel" style="display: none;">
+        <div class="panel-header">
+            <div class="panel-title">
+                <i class="fas fa-ruler"></i>
+                <span>Distancias</span>
+            </div>
+            <button class="btn-close" onclick="closeDistancePanel()">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        
+        <div class="panel-body">
+            <div id="distanceContent" class="distance-content"></div>
+        </div>
+    </div>
+
+    <!-- Create Report Button -->
+    <button class="btn-fab" id="btnOpenReport">
+        <i class="fas fa-plus"></i>
+        <span>Crear Reporte</span>
+    </button>
+
+    <!-- Location Instruction -->
+    <div id="locationInstruction" class="location-instruction" style="display: none;">
+        <i class="fas fa-map-marker-alt"></i>
+        <span>Haz clic en el mapa para seleccionar la ubicación</span>
+    </div>
+
+    <!-- Report Modal -->
+    <div id="reportModal" class="modal" style="display: none;">
+        <div class="modal-overlay" onclick="closeReportForm()"></div>
+        <div class="modal-container">
+            <div class="modal-header">
+                <h2>
+                    <i class="fas fa-file-alt"></i>
+                    Nuevo Reporte Ciudadano
+                </h2>
+                <button class="btn-close" onclick="closeReportForm()">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            
+            <div class="modal-body">
+                <form id="formReporte">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>
+                                <i class="fas fa-user"></i>
+                                Nombre Completo
+                                <span class="required">*</span>
+                            </label>
+                            <input type="text" id="nombre" required placeholder="Ej: Juan Pérez">
+                        </div>
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>
+                                <i class="fas fa-list"></i>
+                                Tipo de Requerimiento
+                                <span class="required">*</span>
+                            </label>
+                            <select id="tipo" required>
+                                <option value="">Seleccione una opción</option>
+                                <option value="alumbrado_publico">💡 Alumbrado Público</option>
+                                <option value="baches">🚧 Baches en la Vía</option>
+                                <option value="basura">🗑️ Basura / Limpieza</option>
+                                <option value="agua_potable">💧 Agua Potable</option>
+                                <option value="alcantarillado">🚰 Alcantarillado</option>
+                                <option value="seguridad">🚨 Seguridad</option>
+                                <option value="areas_verdes">🌳 Áreas Verdes</option>
+                                <option value="señalizacion">🚦 Señalización</option>
+                                <option value="otro">📋 Otro</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>
+                                <i class="fas fa-comment-alt"></i>
+                                Descripción del Problema
+                                <span class="required">*</span>
+                            </label>
+                            <textarea id="descripcion" required placeholder="Describa detalladamente el problema o requerimiento..."></textarea>
+                        </div>
+                    </div>
+                    
+                    <div class="form-row form-row-2">
+                        <div class="form-group">
+                            <label>
+                                <i class="fas fa-envelope"></i>
+                                Email
+                            </label>
+                            <input type="email" id="email" placeholder="correo@ejemplo.com">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label>
+                                <i class="fas fa-phone"></i>
+                                Teléfono
+                            </label>
+                            <input type="tel" id="telefono" placeholder="0987654321">
+                        </div>
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>
+                                <i class="fas fa-map-marker-alt"></i>
+                                Ubicación
+                                <span class="required">*</span>
+                            </label>
+                            <div id="locationDisplay" class="location-display">
+                                <i class="fas fa-map-pin"></i>
+                                <span id="locationText">No seleccionada</span>
+                            </div>
+                            <div class="location-buttons">
+                                <button type="button" class="btn btn-success" onclick="getMyLocation()">
+                                    <i class="fas fa-crosshairs"></i>
+                                    Mi Ubicación
+                                </button>
+                                <button type="button" class="btn btn-primary" onclick="selectOnMap()">
+                                    <i class="fas fa-map"></i>
+                                    Seleccionar en Mapa
+                                </button>
+                            </div>
+                            <input type="hidden" id="lat">
+                            <input type="hidden" id="lng">
+                        </div>
+                    </div>
+                    
+                    <div id="formMessage" class="form-message"></div>
+                </form>
+            </div>
+            
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeReportForm()">
+                    <i class="fas fa-times"></i>
+                    Cancelar
+                </button>
+                <button type="submit" form="formReporte" class="btn btn-primary" id="btnSubmitReport">
+                    <i class="fas fa-paper-plane"></i>
+                    Enviar Reporte
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="loading-overlay" style="display: none;">
+        <div class="loading-spinner">
+            <i class="fas fa-spinner fa-spin"></i>
+            <p>Cargando datos...</p>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <!-- Custom JS -->
+    <script src="app.js"></script>
+</body>
+</html>
